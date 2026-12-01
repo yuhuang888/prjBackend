@@ -1,0 +1,6 @@
+@prjBackend_HostAddress = http://localhost:5267
+
+GET {{prjBackend_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
