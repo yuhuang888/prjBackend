@@ -81,22 +81,13 @@ namespace prjBackend.Controllers
 
         // 修改會員：PUT /api/Users/1（送出完整四個欄位）
         [HttpPut("{id:int}")]
-        public async Task<IActionResult> Update(int id, UserDto param)
+        public async Task<IActionResult> Edit(int id, UserDto param)
         {
-            var user = await _db.Users.FindAsync(id);
+            var user = _userServices.Edit(id, param);
 
-            if (user == null)
-            {
-                return NotFound(new { message = "找不到會員" });
-            }
-
-            user.Email = param.Email;
-            user.Password = param.Password;
-            user.Name = param.Name;
-            user.Phone = param.Phone;
 
             await _db.SaveChangesAsync();
-            return Ok(ToResponse(user));
+            return Ok("會員資料修改成功");
         }
         private static object ToResponse(User user)
         {
