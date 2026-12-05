@@ -37,11 +37,7 @@ namespace prjBackend.Controllers
 
             await _context.SaveChangesAsync();
 
-            return CreatedAtAction(
-                nameof(GetCars),
-                new { id = car.Id },
-                car
-            );
+            return Ok();
         }
 
         // PUT: api/cars/5
