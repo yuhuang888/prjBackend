@@ -14,7 +14,7 @@ builder.Services.AddOpenApi();
 
 // 資料庫連線：讀 User Secrets 的 ConnectionStrings:Default
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("Default")));
+    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
 // ===== 論壇 =====
 builder.Services.AddProblemDetails();                              // 錯誤統一回傳 Problem Details
