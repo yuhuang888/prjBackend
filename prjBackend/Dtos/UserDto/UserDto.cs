@@ -1,4 +1,4 @@
-﻿namespace prjBackend.Dto.UserDto
+﻿namespace prjBackend.Dtos.UserDto
 {
     public class LoginDto
     {

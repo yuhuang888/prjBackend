@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using prjBackend.Data;
 using prjBackend.Data.Entities;
-using prjBackend.Dto.UserDto;
+using prjBackend.Dtos.UserDto;
 using prjBackend.Services;
 
 

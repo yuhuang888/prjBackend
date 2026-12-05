@@ -1,6 +1,6 @@
 ﻿using prjBackend.Data;
 using prjBackend.Data.Entities;
-using prjBackend.Dto.UserDto;
+using prjBackend.Dtos.UserDto;
 
 namespace prjBackend.Services
 {
