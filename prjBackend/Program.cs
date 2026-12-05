@@ -1,21 +1,19 @@
-using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.DataProtection;
-using Microsoft.IdentityModel.Tokens;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
-using prjBackend.Controllers;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using prjBackend.Controllers;
 using prjBackend.Data;
 using prjBackend.Data.Entities;
+using prjBackend.Services;
+using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("TeamworkConnection");
 
-var jwtKey = builder.Configuration["Jwt:Key"]
-    ?? throw new InvalidOperationException("缺少 Jwt:Key 設定。");
-
-var signingKey = new SymmetricSecurityKey(Convert.FromBase64String(jwtKey));
+var jwtKey = builder.Configuration["Jwt:Key"];
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(connectionString));
@@ -24,32 +22,12 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddScoped<DbContext>(services =>
     services.GetRequiredService<AppDbContext>());
 
-builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
+// Add services to the container.
+builder.Services.AddScoped<UserServices>();
+
 builder.Services.AddDataProtection();
 builder.Services.AddSingleton<MemberPasswordReset>();
 builder.Services.AddHostedService<MemberPasswordReset>(services => services.GetRequiredService<MemberPasswordReset>());
-
-builder.Services.AddAuthentication()
-    .AddJwtBearer(MemberShipController.Scheme, options =>
-    {
-        options.MapInboundClaims = false;
-
-        options.TokenValidationParameters = new TokenValidationParameters
-        {
-            ValidateIssuerSigningKey = true,
-            IssuerSigningKey = signingKey,
-            ValidAlgorithms = new[] { SecurityAlgorithms.HmacSha256 },
-
-            ValidateIssuer = true,
-            ValidIssuer = builder.Configuration["Jwt:Issuer"],
-
-            ValidateAudience = true,
-            ValidAudience = builder.Configuration["Jwt:Audience"],
-
-            ValidateLifetime = true,
-            ClockSkew = TimeSpan.FromSeconds(30)
-        };
-    });
 
 builder.Services.AddAuthorization();
 
