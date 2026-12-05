@@ -50,6 +50,8 @@ namespace prjBackend.Services
             user.IdentityNumber = param.IdentityNumber;
             user.Address = param.Address;
 
+            _db.SaveChanges();
+
             return (user);
         }
     }

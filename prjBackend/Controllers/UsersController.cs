@@ -85,8 +85,6 @@ namespace prjBackend.Controllers
         {
             var user = _userServices.Edit(id, param);
 
-
-            await _db.SaveChangesAsync();
             return Ok("會員資料修改成功");
         }
         private static object ToResponse(User user)
