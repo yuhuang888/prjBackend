@@ -43,7 +43,7 @@ public partial class Car
 
     public string? SeatCapacity { get; set; }
 
-    public virtual Branch Branch { get; set; } = null!;
+    public virtual Branch? Branch { get; set; } 
 
     public virtual ICollection<CarImage> CarImages { get; set; } = new List<CarImage>();
 
