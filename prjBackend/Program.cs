@@ -17,7 +17,6 @@ using prjBackend.Infrastructure.Storage;
 using prjBackend.Services;
 
 var builder = WebApplication.CreateBuilder(args);
-var connectionString = builder.Configuration.GetConnectionString("TeamworkConnection");
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(connectionString));
@@ -52,7 +51,7 @@ builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+    options.UseSqlServer(builder.Configuration.GetConnectionString("TeamworkConnection")));
 
 // ===== 論壇 =====
 builder.Services.AddProblemDetails();                              // 錯誤統一回傳 Problem Details

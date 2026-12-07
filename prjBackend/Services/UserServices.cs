@@ -1,6 +1,7 @@
 ﻿using prjBackend.Data;
 using prjBackend.Data.Entities;
 using prjBackend.Dtos.UserDto;
+using System.Net;
 
 namespace prjBackend.Services
 {
@@ -32,8 +33,25 @@ namespace prjBackend.Services
                 Password = param.Password,
                 Name = param.Name,
                 Phone = param.Phone,
+                IdentityNumber = param.IdentityNumber,
+                Address = param.Address,
                 RoleId = 2
             };
+
+            return (user);
+        }
+        public User Edit(int id, UserDto param)
+        {
+            var user = _db.Users.FirstOrDefault(x => x.Id == id);
+
+            user.Email = param.Email;
+            user.Name = param.Name;
+            user.Phone = param.Phone;
+            user.IdentityNumber = param.IdentityNumber;
+            user.Address = param.Address;
+
+            _db.SaveChanges();
+
             return (user);
         }
     }
