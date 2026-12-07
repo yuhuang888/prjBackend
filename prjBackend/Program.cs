@@ -19,8 +19,6 @@ using prjBackend.Services;
 var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("TeamworkConnection");
 
-var jwtKey = builder.Configuration["Jwt:Key"];
-
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(connectionString));
 
@@ -32,8 +30,6 @@ builder.Services.AddScoped<DbContext>(services =>
 builder.Services.AddScoped<UserServices>();
 
 builder.Services.AddDataProtection();
-builder.Services.AddSingleton<MemberPasswordReset>();
-builder.Services.AddHostedService<MemberPasswordReset>(services => services.GetRequiredService<MemberPasswordReset>());
 
 builder.Services.AddAuthorization();
 
