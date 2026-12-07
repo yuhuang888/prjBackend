@@ -15,8 +15,15 @@ using prjBackend.Data;
 using prjBackend.Infrastructure.ErrorHandling;
 using prjBackend.Infrastructure.Storage;
 using prjBackend.Services;
+using prjBackend.Options;
 
 var builder = WebApplication.CreateBuilder(args);
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+
+// smtp 設定
+builder.Services.Configure<SmtpOptions>(builder.Configuration.GetSection("Smtp"));
+builder.Services.AddTransient<SmtpServices>();
+builder.Services.AddScoped<EmailController>();
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(connectionString));
@@ -49,9 +56,6 @@ builder.Services.AddRateLimiter(options =>
 builder.Services.AddControllers();
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
-
-builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("TeamworkConnection")));
 
 // ===== 論壇 =====
 builder.Services.AddProblemDetails();                              // 錯誤統一回傳 Problem Details
