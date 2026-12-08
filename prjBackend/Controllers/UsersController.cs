@@ -42,40 +42,24 @@ namespace prjBackend.Controllers
         [HttpPost]
         public async Task<IActionResult> Create(UserDto param)
         {
-            var user = _userServices.Create(param);
-
-            _db.Users.Add(user);
-
-            await _db.SaveChangesAsync();
+            var user = await _userServices.Create(param);
 
             return Ok("會員註冊成功");
         }
 
-        // 查詢全部會員：GET /api/Users
-        [HttpGet]
-        public async Task<IActionResult> GetAll()
-        {
-            var users = await _db.Users.AsNoTracking()
-                .OrderBy(u => u.Id)
-                .Select(u => new { u.Id, u.Email, u.Name, u.Phone })
-                .ToListAsync();
-
-            return Ok(users);
-        }
 
         // 查詢單一會員：GET /api/Users/1
         [HttpGet("{id:int}")]
         public async Task<IActionResult> GetById(int id)
         {
-            var user = await _db.Users.AsNoTracking()
-                .FirstOrDefaultAsync(u => u.Id == id);
+            var user = await _userServices.GetById(id);
 
             if (user == null)
             {
                 return NotFound(new { message = "找不到會員" });
             }
 
-            return Ok(ToResponse(user));
+            return Ok(user);
         }
 
 
@@ -83,13 +67,9 @@ namespace prjBackend.Controllers
         [HttpPut("{id:int}")]
         public async Task<IActionResult> Edit(int id, UserDto param)
         {
-            var user = _userServices.Edit(id, param);
+            var user = await _userServices.Edit(id, param);
 
             return Ok("會員資料修改成功");
-        }
-        private static object ToResponse(User user)
-        {
-            return new { user.Id, user.Email, user.Name, user.Phone };
         }
     }
 }

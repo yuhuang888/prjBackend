@@ -1,4 +1,5 @@
-﻿using prjBackend.Data;
+﻿using Microsoft.EntityFrameworkCore;
+using prjBackend.Data;
 using prjBackend.Data.Entities;
 using prjBackend.Dtos.UserDto;
 using System.Net;
@@ -25,7 +26,7 @@ namespace prjBackend.Services
                 account = user.Email,
             };
         }
-        public User Create(UserDto param)
+        public async Task<User> Create(UserDto param)
         {
             var user = new User
             {
@@ -37,10 +38,13 @@ namespace prjBackend.Services
                 Address = param.Address,
                 RoleId = 2
             };
+            _db.Users.Add(user);
+
+            await _db.SaveChangesAsync();
 
             return (user);
         }
-        public User Edit(int id, UserDto param)
+        public async Task<User> Edit(int id, UserDto param)
         {
             var user = _db.Users.FirstOrDefault(x => x.Id == id);
 
@@ -50,9 +54,21 @@ namespace prjBackend.Services
             user.IdentityNumber = param.IdentityNumber;
             user.Address = param.Address;
 
-            _db.SaveChanges();
+            await _db.SaveChangesAsync();
 
             return (user);
+        }
+        public async Task<User?> GetById(int id)
+        {
+            return await _db.Users.AsNoTracking().Where(x => x.Id == id)
+                .Select(x => new User
+            {
+                Id = x.Id,
+                Email = x.Email,
+                Name = x.Name,
+                Phone = x.Phone
+            })
+            .FirstOrDefaultAsync();
         }
     }
 }
