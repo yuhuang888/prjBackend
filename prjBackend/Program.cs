@@ -17,12 +17,12 @@ using prjBackend.Infrastructure.Storage;
 using prjBackend.Services;
 
 var builder = WebApplication.CreateBuilder(args);
-var connectionString = builder.Configuration.GetConnectionString("TeamworkConnection");
+//var connectionString = builder.Configuration.GetConnectionString("TeamworkConnection");
 
 var jwtKey = builder.Configuration["Jwt:Key"];
 
-builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(connectionString));
+//builder.Services.AddDbContext<AppDbContext>(options =>
+//    options.UseSqlServer(connectionString));
 
 // Add services to the container.
 builder.Services.AddScoped<DbContext>(services =>

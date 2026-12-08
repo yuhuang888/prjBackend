@@ -1,6 +1,32 @@
-@prjBackend_HostAddress = http://localhost:5267
+@host = http://localhost:5267
 
-GET {{prjBackend_HostAddress}}/weatherforecast/
-Accept: application/json
+### 文章列表
+GET {{host}}/api/posts?pageSize=3
 
-###
+### 品牌選項
+GET {{host}}/api/posts/brands
+
+### 文章詳情
+GET {{host}}/api/posts/1
+
+### 發文
+POST {{host}}/api/posts
+Content-Type: application/json
+
+{
+  "userId": 1,
+  "carId": 1,
+  "title": "測試",
+  "content": "<p>內容</p>",
+  "category": "Question"
+}
+
+### 留言
+POST {{host}}/api/posts/1/comments
+Content-Type: application/json
+
+{
+  "userId": 1,
+  "content": "測試留言",
+  "parentId": null
+}
