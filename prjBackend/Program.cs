@@ -9,6 +9,7 @@ using prjBackend.Data;
 using prjBackend.Data.Entities;
 using prjBackend.Services;
 using System.Threading.RateLimiting;
+using Microsoft.Extensions.Caching.Memory;
 
 using Microsoft.EntityFrameworkCore;
 using prjBackend.Data;
@@ -19,6 +20,48 @@ using prjBackend.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+
+// ===== JWT =====
+var keyText = builder.Configuration["Jwt:Key"];
+var key = new SymmetricSecurityKey(Convert.FromBase64String(keyText));
+builder.Services.AddSingleton(key);
+builder.Services.AddMemoryCache();
+builder.Services.AddScoped<JwtServices>();
+builder.Services.AddScoped<UserJwtServices>();
+builder.Services.AddHttpContextAccessor();
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.MapInboundClaims = false; // 保留 sub、jti 的原始名稱
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = key,
+            ValidAlgorithms = new[] { SecurityAlgorithms.HmacSha256 },
+            ValidateIssuer = true,
+            ValidIssuer = JwtServices.Issuer,
+            ValidateAudience = true,
+            ValidAudience = JwtServices.Audience,
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.Zero
+        };
+
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = context =>
+            {
+                var jti = context.Principal?.FindFirst("jti")?.Value;
+                var cache = context.HttpContext.RequestServices
+                    .GetRequiredService<IMemoryCache>();
+
+                if (jti == null || !cache.TryGetValue($"login:{jti}", out _))
+                    context.Fail("登入已失效");
+
+                return Task.CompletedTask;
+            }
+        };
+    });
 
 // smtp 設定
 builder.Services.Configure<SmtpOptions>(builder.Configuration.GetSection("Smtp"));

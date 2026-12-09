@@ -66,7 +66,9 @@ namespace prjBackend.Services
                 Id = x.Id,
                 Email = x.Email,
                 Name = x.Name,
-                Phone = x.Phone
+                Phone = x.Phone,
+                IdentityNumber = x.IdentityNumber,
+                Address = x.Address
             })
             .FirstOrDefaultAsync();
         }
