@@ -78,8 +78,16 @@ namespace prjBackend.Controllers
                     c.Id,
                     c.Brand,
                     c.Model,
+                    c.ProductionYear,
                     c.Status,
-                    BranchName = b.Name
+                    BranchName = b.Name,
+                    // 優先取得主圖，沒有主圖時再取其他圖片
+                    ImageUrl = _context.CarImages
+                        .Where(i => i.CarId == c.Id)
+                        .OrderByDescending(i => i.IsPrimary)
+                        .ThenBy(i => i.Id)
+                        .Select(i => (string?)i.ImageUrl)
+                        .FirstOrDefault()
                 }
             ).FirstOrDefaultAsync();
 
@@ -137,6 +145,9 @@ namespace prjBackend.Controllers
                 Id = reservation.Id,
                 CarId = car.Id,
                 CarName = $"{car.Brand} {car.Model}",
+                // 新增
+                ProductionYear = car.ProductionYear,
+                ImageUrl = car.ImageUrl,
                 BranchName = car.BranchName,
                 MemberName = member.Name,
                 Phone = member.Phone ?? string.Empty,
@@ -184,6 +195,16 @@ namespace prjBackend.Controllers
                     Id = r.Id,
                     CarId = r.CarId,
                     CarName = c.Brand + " " + c.Model,
+                    // 新增：車輛年份
+                    ProductionYear = c.ProductionYear,
+
+                    // 新增：取得車輛主圖
+                    ImageUrl = _context.CarImages
+                        .Where(i => i.CarId == c.Id)
+                        .OrderByDescending(i => i.IsPrimary)
+                        .ThenBy(i => i.Id)
+                        .Select(i => (string?)i.ImageUrl)
+                        .FirstOrDefault(),
                     BranchName = b.Name,
                     MemberName = u.Name,
                     Phone = u.Phone ?? string.Empty,
@@ -223,6 +244,14 @@ namespace prjBackend.Controllers
                     Id = r.Id,
                     CarId = r.CarId,
                     CarName = c.Brand + " " + c.Model,
+                    ProductionYear = c.ProductionYear,
+
+                    ImageUrl = _context.CarImages
+                        .Where(i => i.CarId == c.Id)
+                        .OrderByDescending(i => i.IsPrimary)
+                        .ThenBy(i => i.Id)
+                        .Select(i => (string?)i.ImageUrl)
+                        .FirstOrDefault(),
                     BranchName = b.Name,
                     MemberName = u.Name,
                     Phone = u.Phone ?? string.Empty,

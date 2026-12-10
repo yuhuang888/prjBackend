@@ -1,4 +1,5 @@
-﻿namespace prjBackend.DTOs.Reservations
+﻿
+namespace prjBackend.DTOs.Reservations
 {
     public class ReservationDetailDto
     {
@@ -7,6 +8,12 @@
         public int CarId { get; set; }
 
         public string CarName { get; set; } = string.Empty;
+
+        // 新增：車輛年份
+        public int ProductionYear { get; set; }
+
+        // 新增：車輛主圖網址
+        public string? ImageUrl { get; set; }
 
         public string BranchName { get; set; } = string.Empty;
 
