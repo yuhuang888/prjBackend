@@ -32,16 +32,16 @@ namespace prjBackend.Services
 
         // ============================== 文章 ==============================
 
-        public async Task<int> CreatePostAsync(CreatePostRequest request)
+        public async Task<int> CreatePostAsync(int userId, CreatePostRequest request)
         {
-            await EnsureUserExistsAsync(request.UserId);
+            await EnsureUserExistsAsync(userId);
             await EnsureCarExistsAsync(request.CarId);
             string content = SanitizeOrThrow(request.Content);
 
             var post = new CarPost
             {
                 CarId = request.CarId,
-                UserId = request.UserId,
+                UserId = userId,
                 Title = request.Title.Trim(),
                 Content = content,
                 Category = request.Category,
@@ -184,12 +184,12 @@ namespace prjBackend.Services
                 .ToListAsync();
         }
 
-        public async Task UpdatePostAsync(int postId, CreatePostRequest request)
+        public async Task UpdatePostAsync(int postId, int userId, CreatePostRequest request)
         {
             var post = await _db.CarPosts.FirstOrDefaultAsync(p => p.Id == postId)
                 ?? throw new NotFoundException("找不到這篇文章");
 
-            if (post.UserId != request.UserId)
+            if (post.UserId != userId)
             {
                 throw new ForbiddenException("只有作者可以編輯文章");
             }
@@ -225,9 +225,9 @@ namespace prjBackend.Services
 
         // ============================== 留言 ==============================
 
-        public async Task<int> CreateCommentAsync(int postId, CreateCommentRequest request)
+        public async Task<int> CreateCommentAsync(int postId, int userId, CreateCommentRequest request)
         {
-            await EnsureUserExistsAsync(request.UserId);
+            await EnsureUserExistsAsync(userId);
 
             if (!await _db.CarPosts.AnyAsync(p => p.Id == postId))
             {
@@ -251,7 +251,7 @@ namespace prjBackend.Services
             var comment = new CarPostComment
             {
                 PostId = postId,
-                UserId = request.UserId,
+                UserId = userId,
                 Content = request.Content.Trim(),
                 ParentId = parentId,
                 CreatedAt = DateTime.UtcNow,
@@ -263,12 +263,12 @@ namespace prjBackend.Services
             return comment.Id;
         }
 
-        public async Task UpdateCommentAsync(int postId, int commentId, UpdateCommentRequest request)
+        public async Task UpdateCommentAsync(int postId, int commentId, int userId, UpdateCommentRequest request)
         {
             var comment = await _db.CarPostComments.FirstOrDefaultAsync(c => c.Id == commentId && c.PostId == postId)
                 ?? throw new NotFoundException("找不到這則留言");
 
-            if (comment.UserId != request.UserId)
+            if (comment.UserId != userId)
             {
                 throw new ForbiddenException("只有留言者可以編輯留言");
             }
