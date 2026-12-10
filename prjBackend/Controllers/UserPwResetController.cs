@@ -26,9 +26,7 @@ namespace prjBackend.Controllers
         }
 
         [HttpPost("forgot-password")]
-        public async Task<IActionResult> ForgotPassword(
-            ForgotPwDto param,
-            CancellationToken cancellationToken)
+        public async Task<IActionResult> ForgotPassword(ForgotPwDto param,CancellationToken cancellationToken)
         {
             // 無身分驗證的版本僅供開發測試
             if (!_environment.IsDevelopment())

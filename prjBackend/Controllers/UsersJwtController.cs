@@ -36,7 +36,29 @@ namespace prjBackend.Controllers
             return Ok(result);
         }
 
-        
+        // 第三方google 登入 POST /api/UsersJwt/google
+        [HttpPost("google")]
+        public async Task<IActionResult> GoogleLogin(GoogleLoginDto param)
+        {
+            var payload = await _userJwtServices.VerifyGoogleCredentialAsync(param.Credential);
+
+            if (payload == null)
+                return BadRequest("Google 登入失敗");
+
+            // 在這裡可以根據 payload 中的資訊來處理 Google 登入邏輯
+            // 例如：查找或創建對應的使用者記錄POST /api/UsersJwt/google
+
+            if (!payload.EmailVerified || string.IsNullOrWhiteSpace(payload.Email))
+                return BadRequest("Google 帳號缺少已驗證的 Email。");
+
+            var (member, _) = await _userJwtServices.GetOrCreateGoogleUserAsync(payload);
+
+            if (member == null)
+                return Conflict("這個 Email 已經註冊過好車行，請先登入原帳號再綁定 Google。");
+
+            return Ok(_userJwtServices.CreateLoginResult(member));
+        }
+
         // 新增會員（註冊）：POST /api/Users
         [HttpPost]
         public async Task<IActionResult> Create(UserDto param)
@@ -49,10 +71,10 @@ namespace prjBackend.Controllers
 
         // 查詢單一會員：GET /api/Users/1
         [Authorize]
-        [HttpGet("{id:int}")]
-        public async Task<IActionResult> GetById(int id)
+        [HttpGet("me")]
+        public async Task<IActionResult> GetUid()
         {           
-            var user = await _userJwtServices.GetUser(id);
+            var user = await _userJwtServices.GetUser();
 
             if (user == null)
             {
@@ -71,15 +93,6 @@ namespace prjBackend.Controllers
             var user = await _userJwtServices.Edit(param);
 
             return Ok("會員資料修改成功");
-        }
-
-        // 登出
-        [HttpPost("logout")]
-        public IActionResult Logout([FromServices] JwtServices jwt)
-        {
-            var jwtid = User.FindFirst("jid")!.Value;
-            jwt.Revoke(jwtid);
-            return NoContent();
         }
     }
 }

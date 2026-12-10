@@ -3,63 +3,43 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.IdentityModel.Tokens;
 using prjBackend.Controllers;
 using prjBackend.Data;
-using prjBackend.Data.Entities;
-using prjBackend.Services;
-using System.Threading.RateLimiting;
-using Microsoft.Extensions.Caching.Memory;
-
-using Microsoft.EntityFrameworkCore;
 using prjBackend.Data;
+using prjBackend.Data.Entities;
 using prjBackend.Infrastructure.ErrorHandling;
 using prjBackend.Infrastructure.Storage;
-using prjBackend.Services;
 using prjBackend.Options;
+using prjBackend.Services;
+using prjBackend.Services;
+using System.Text;
+using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 
-// ===== JWT =====
-var keyText = builder.Configuration["Jwt:Key"];
-var key = new SymmetricSecurityKey(Convert.FromBase64String(keyText));
-builder.Services.AddSingleton(key);
-builder.Services.AddMemoryCache();
+// services注入
 builder.Services.AddScoped<JwtServices>();
 builder.Services.AddScoped<UserJwtServices>();
-builder.Services.AddHttpContextAccessor();
 
+// ===== JWT =====
+builder.Services.AddHttpContextAccessor();
+var jwtKey = builder.Configuration["Jwt:Key"];
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
-        options.MapInboundClaims = false; // 保留 sub、jti 的原始名稱
         options.TokenValidationParameters = new TokenValidationParameters
         {
-            ValidateIssuerSigningKey = true,
-            IssuerSigningKey = key,
-            ValidAlgorithms = new[] { SecurityAlgorithms.HmacSha256 },
             ValidateIssuer = true,
-            ValidIssuer = JwtServices.Issuer,
             ValidateAudience = true,
-            ValidAudience = JwtServices.Audience,
             ValidateLifetime = true,
-            ClockSkew = TimeSpan.Zero
-        };
-
-        options.Events = new JwtBearerEvents
-        {
-            OnTokenValidated = context =>
-            {
-                var jti = context.Principal?.FindFirst("jti")?.Value;
-                var cache = context.HttpContext.RequestServices
-                    .GetRequiredService<IMemoryCache>();
-
-                if (jti == null || !cache.TryGetValue($"login:{jti}", out _))
-                    context.Fail("登入已失效");
-
-                return Task.CompletedTask;
-            }
+            ValidateIssuerSigningKey = true,
+            ValidIssuer = builder.Configuration["Jwt:Issuer"],
+            ValidAudience = builder.Configuration["Jwt:Audience"],
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey))
         };
     });
 
