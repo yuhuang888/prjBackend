@@ -24,6 +24,7 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
 // services注入
 builder.Services.AddScoped<JwtServices>();
 builder.Services.AddScoped<UserJwtServices>();
+builder.Services.AddScoped<UserFvServices>();
 
 // ===== JWT =====
 builder.Services.AddHttpContextAccessor();
