@@ -1,13 +1,17 @@
 ﻿
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using prjBackend.Data;
 using prjBackend.Data.Entities;
+using prjBackend.DTOs;
 
 namespace prjBackend.Controllers
 {
-    [Route("api/[controller]")]
+    [Route("api/tradeinrequests")]
     [ApiController]
+    [Authorize]
     public class TradeInRequestsController : ControllerBase
     {
         private readonly AppDbContext _context;
@@ -17,76 +21,210 @@ namespace prjBackend.Controllers
             _context = context;
         }
 
-        // GET: api/tradeinrequests
-        [HttpGet]
-        public async Task<IActionResult> GetTradeInRequests()
+        // 從 JWT 取得目前登入會員的 UserId
+        private int? GetCurrentUserId()
         {
-            var requests = await _context.TradeInRequests
-                .AsNoTracking()
-                .ToListAsync();
+            var userIdClaim =
+                User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? User.FindFirstValue("Uid")
+                ?? User.FindFirstValue("sub");
 
-            return Ok(requests);
+            if (int.TryParse(userIdClaim, out int userId))
+            {
+                return userId;
+            }
+
+            return null;
         }
 
         // POST: api/tradeinrequests
+        // 會員提交賣車申請
         [HttpPost]
-        public async Task<IActionResult> CreateTradeInRequest(
-            [FromBody] TradeInRequest request)
+        public async Task<ActionResult<TradeInRequestResponseDto>>
+            Create([FromBody] CreateTradeInRequestDto dto)
         {
+            var userId = GetCurrentUserId();
+
+            if (userId == null)
+            {
+                return Unauthorized(new
+                {
+                    message = "無法取得目前登入會員的身分，請重新登入。"
+                });
+            }
+
+            // 圖片數量限制：最多 10 張
+            var imageUrls = dto.ImageUrls ?? new List<string>();
+
+            if (imageUrls.Count > 10)
+            {
+                return BadRequest(new
+                {
+                    message = "車輛照片最多只能提供 10 張。"
+                });
+            }
+
+            // 驗證圖片路徑
+            foreach (var url in imageUrls)
+            {
+                if (string.IsNullOrWhiteSpace(url))
+                {
+                    return BadRequest(new
+                    {
+                        message = "圖片路徑不可為空。"
+                    });
+                }
+
+                if (url.Trim().Length > 255)
+                {
+                    return BadRequest(new
+                    {
+                        message = "圖片路徑不可超過 255 個字元。"
+                    });
+                }
+            }
+
+            var request = new TradeInRequest
+            {
+                UserId = userId.Value,
+                Brand = dto.Brand.Trim(),
+                Model = dto.Model.Trim(),
+                ProductionYear = dto.ProductionYear,
+                Mileage = dto.Mileage,
+                ExpectedPrice = dto.ExpectedPrice,
+                Status = "待審核",
+                CreatedAt = DateTime.Now
+            };
+
+            // 將圖片資料加入申請的 Images 導覽集合
+            foreach (var url in imageUrls)
+            {
+                request.TradeImages.Add(new TradeImage
+                {
+                    ImageUrl = url.Trim(),
+                    CreatedAt = DateTime.Now
+                });
+            }
+
             _context.TradeInRequests.Add(request);
 
+            // 同時儲存申請資料及關聯圖片
             await _context.SaveChangesAsync();
+
+            var response = new TradeInRequestResponseDto
+            {
+                Id = request.Id,
+                UserId = request.UserId,
+                Brand = request.Brand,
+                Model = request.Model,
+                ProductionYear = request.ProductionYear,
+                Mileage = request.Mileage,
+                ExpectedPrice = request.ExpectedPrice,
+                Status = request.Status,
+                CreatedAt = request.CreatedAt,
+                ImageUrls = request.TradeImages
+                    .Select(image => image.ImageUrl)
+                    .ToList()
+            };
 
             return CreatedAtAction(
-                nameof(GetTradeInRequests),
+                nameof(GetMyRequest),
                 new { id = request.Id },
-                request);
+                response
+            );
         }
-        // PUT: api/tradeinrequests/5
-        [HttpPut("{id}")]
-        public async Task<IActionResult> UpdateTradeInRequest(
-            int id,
-            [FromBody] TradeInRequest updatedRequest)
-        {
-            var request = await _context.TradeInRequests.FindAsync(id);
 
-            if (request == null)
+        // GET: api/tradeinrequests/my
+        // 查詢目前會員自己的所有賣車申請
+        [HttpGet("my")]
+        public async Task<ActionResult<IEnumerable<TradeInRequestResponseDto>>>
+            GetMyRequests()
+        {
+            var userId = GetCurrentUserId();
+
+            if (userId == null)
             {
-                return NotFound();
+                return Unauthorized(new
+                {
+                    message = "無法取得目前登入會員的身分，請重新登入。"
+                });
             }
 
-            request.UserId = updatedRequest.UserId;
-            request.Brand = updatedRequest.Brand;
-            request.Model = updatedRequest.Model;
-            request.ProductionYear = updatedRequest.ProductionYear;
-            request.Mileage = updatedRequest.Mileage;
-            request.ExpectedPrice = updatedRequest.ExpectedPrice;
-            request.Status = updatedRequest.Status;
+            var requests = await _context.TradeInRequests
+                .AsNoTracking()
+                .Where(r => r.UserId == userId.Value)
+                .Include(r => r.TradeImages)
+                .OrderByDescending(r => r.CreatedAt)
+                .ToListAsync();
 
-            await _context.SaveChangesAsync();
+            var response = requests.Select(r =>
+                new TradeInRequestResponseDto
+                {
+                    Id = r.Id,
+                    UserId = r.UserId,
+                    Brand = r.Brand,
+                    Model = r.Model,
+                    ProductionYear = r.ProductionYear,
+                    Mileage = r.Mileage,
+                    ExpectedPrice = r.ExpectedPrice,
+                    Status = r.Status,
+                    CreatedAt = r.CreatedAt,
+                    ImageUrls = r.TradeImages
+                        .Select(image => image.ImageUrl)
+                        .ToList()
+                }).ToList();
 
-            return Ok(request);
+            return Ok(response);
         }
-        // DELETE: api/tradeinrequests/5
-        [HttpDelete("{id}")]
-        public async Task<IActionResult> DeleteTradeInRequest(int id)
-        {
-            var request = await _context.TradeInRequests.FindAsync(id);
 
-            if (request == null)
+        // GET: api/tradeinrequests/1
+        // 查詢目前會員自己的單筆申請
+        [HttpGet("{id:int}")]
+        public async Task<ActionResult<TradeInRequestResponseDto>>
+            GetMyRequest(int id)
+        {
+            var userId = GetCurrentUserId();
+
+            if (userId == null)
             {
-                return NotFound();
+                return Unauthorized(new
+                {
+                    message = "無法取得目前登入會員的身分，請重新登入。"
+                });
             }
 
-            _context.TradeInRequests.Remove(request);
-            await _context.SaveChangesAsync();
+            var request = await _context.TradeInRequests
+                .AsNoTracking()
+                .Include(r => r.TradeImages)
+                .FirstOrDefaultAsync(r =>
+                    r.Id == id && r.UserId == userId.Value);
 
-            return Ok(new
+            // 不存在或不屬於目前會員，都回傳 404
+            if (request == null)
             {
-                message = "換車估價申請刪除成功"
-            });
+                return NotFound(new
+                {
+                    message = "找不到這筆賣車申請。"
+                });
+            }
+
+            var response = new TradeInRequestResponseDto
+            {
+                Id = request.Id,
+                UserId = request.UserId,
+                Brand = request.Brand,
+                Model = request.Model,
+                ProductionYear = request.ProductionYear,
+                Mileage = request.Mileage,
+                ExpectedPrice = request.ExpectedPrice,
+                Status = request.Status,
+                CreatedAt = request.CreatedAt,
+                ImageUrls = request.TradeImages
+                    .Select(image => image.ImageUrl)
+                    .ToList()
+            };
+
+            return Ok(response);
         }
-
-
     }
 }
