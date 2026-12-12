@@ -1,9 +1,11 @@
-﻿namespace prjBackend.Dtos.UserDto
+﻿using System.ComponentModel.DataAnnotations;
+
+namespace prjBackend.Dtos.UserDto
 {
     public class UserFvDto
     {
-        public int UserId { get; set; }
 
+        [Range(1, int.MaxValue)]
         public int CarId { get; set; }
     }
 }

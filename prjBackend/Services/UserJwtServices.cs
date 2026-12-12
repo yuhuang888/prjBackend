@@ -23,7 +23,7 @@ namespace prjBackend.Services
         }
 
         // 從jwt拿id
-        private int? JGetId()
+        public int? JGetId()
         {
             var userId = _httpContextAccessor.HttpContext?
                 .User.FindFirst("Uid")?.Value;
