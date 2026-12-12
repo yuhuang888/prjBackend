@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using prjBackend.Data;
 using prjBackend.DTOs;
+using prjBackend.Services;
 using System.Security.Claims;
 
 namespace prjBackend.Controllers
@@ -13,126 +14,32 @@ namespace prjBackend.Controllers
     public class OrdersController : ControllerBase
     {
         private readonly AppDbContext _context;
+        private readonly OrderServices _orderServices;
 
-        public OrdersController(AppDbContext context)
+        public OrdersController(AppDbContext context, OrderServices orderServices)
         {
             _context = context;
+            _orderServices = orderServices;
         }
-
-        //從 JWT 的 Uid Claim 取得目前登入會員 ID
-        private int? GetCurrentUserId()
-        {
-            var userIdClaim =
-                User.FindFirstValue(ClaimTypes.NameIdentifier)
-                ?? User.FindFirstValue("Uid")
-                ?? User.FindFirstValue("sub");
-
-            if (int.TryParse(userIdClaim, out int userId))
-            {
-                return userId;
-            }
-
-            return null;
-        }
-
-
-        //測試用
-        //private int? GetCurrentUserId()
-        //{
-        //    return 1;
-        //}
 
         // GET: api/orders/my
         // 會員查看自己的所有訂單
         [Authorize]
-        //[AllowAnonymous]   //測試用
-        [HttpGet("my")]
+        [HttpGet("my-orders")]
         public async Task<IActionResult> GetMyOrders()
         {
-            var uid = GetCurrentUserId();
+            var orders = await _orderServices.GetOrderAsync();
 
-            if (uid == null)
-            {
-                return Unauthorized(new
-                {
-                    message = "無法取得登入會員的 ID，請確認 JWT 是否包含 Uid Claim。"
-                });
-            }
-
-            var orders = await (
-                from order in _context.Orders.AsNoTracking()
-                join car in _context.Cars.AsNoTracking()
-                    on order.CarId equals car.Id
-                where order.UserId == uid.Value
-                orderby order.CreatedAt descending
-                select new OrderDto
-                {
-                    Id = order.Id,
-                    OrderNo = order.OrderNo,
-                    CarId = order.CarId,
-                    Brand = car.Brand,
-                    Model = car.Model,
-                    ProductionYear = car.ProductionYear,
-                    DepositAmount = order.DepositAmount,
-                    PaymentStatus = order.PaymentStatus,
-                    PaymentMethod = order.PaymentMethod,
-                    CreatedAt = order.CreatedAt,
-                    PaidAt = order.PaidAt
-                }
-            ).ToListAsync();
-
-            return Ok(new
-            {
-                totalCount = orders.Count,
-                data = orders
-            });
+            return Ok(orders);
         }
 
         // GET: api/orders/my/1
         // 會員查看自己的單筆訂單
         [Authorize]
-        //[AllowAnonymous]   //測試用
-        [HttpGet("my/{id:int}")]
-        public async Task<IActionResult> GetMyOrder(int id)
+        [HttpGet("{orderId:int}")]
+        public async Task<IActionResult> GetOrder(int orderId)
         {
-            var uid = GetCurrentUserId();
-
-            if (uid == null)
-            {
-                return Unauthorized(new
-                {
-                    message = "無法取得登入會員的 ID，請確認 JWT 是否包含 Uid Claim。"
-                });
-            }
-
-            var order = await (
-                from o in _context.Orders.AsNoTracking()
-                join car in _context.Cars.AsNoTracking()
-                    on o.CarId equals car.Id
-                where o.Id == id && o.UserId == uid.Value
-                select new OrderDto
-                {
-                    Id = o.Id,
-                    OrderNo = o.OrderNo,
-                    CarId = o.CarId,
-                    Brand = car.Brand,
-                    Model = car.Model,
-                    ProductionYear = car.ProductionYear,
-                    DepositAmount = o.DepositAmount,
-                    PaymentStatus = o.PaymentStatus,
-                    PaymentMethod = o.PaymentMethod,
-                    CreatedAt = o.CreatedAt,
-                    PaidAt = o.PaidAt
-                }
-            ).FirstOrDefaultAsync();
-
-            if (order == null)
-            {
-                return NotFound(new
-                {
-                    message = "找不到此訂單。"
-                });
-            }
+            var order = await _orderServices.GetOrderAsync(orderId);
 
             return Ok(order);
         }

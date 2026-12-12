@@ -34,6 +34,7 @@ namespace prjBackend.Services
             return id;
         }
 
+        //google登入驗證
         public async Task<GoogleJsonWebSignature.Payload?> VerifyGoogleCredentialAsync(string credential)
         {
             var clientId = _config["Google:ClientId"];
