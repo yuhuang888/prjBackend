@@ -25,7 +25,7 @@ namespace prjBackend.Controllers
         {
             var userIdClaim =
                 User.FindFirstValue(ClaimTypes.NameIdentifier)
-                ?? User.FindFirstValue("userId")
+                ?? User.FindFirstValue("Uid")
                 ?? User.FindFirstValue("sub");
 
             if (int.TryParse(userIdClaim, out int userId))

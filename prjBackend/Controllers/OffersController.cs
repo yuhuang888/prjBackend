@@ -1,13 +1,20 @@
 ﻿
+using System;
+using System.Linq;
+using System.Security.Claims;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using prjBackend.Data;
 using prjBackend.Data.Entities;
+using prjBackend.DTOs;
 
 namespace prjBackend.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
+    [Authorize]
     public class OffersController : ControllerBase
     {
         private readonly AppDbContext _context;
@@ -17,75 +24,151 @@ namespace prjBackend.Controllers
             _context = context;
         }
 
-        // GET: api/offers
-        [HttpGet]
-        public async Task<IActionResult> GetOffers()
+        // 從 JWT 取得目前登入會員的 UserId
+        private int? GetCurrentUserId()
         {
-            var offers = await _context.Offers
-                .AsNoTracking()
-                .ToListAsync();
+            var userIdClaim =
+                User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? User.FindFirstValue("Uid")
+                ?? User.FindFirstValue("sub");
 
-            return Ok(offers);
+            if (int.TryParse(userIdClaim, out int userId))
+            {
+                return userId;
+            }
+
+            return null;
         }
 
         // POST: api/offers
+        // 會員提出議價
         [HttpPost]
         public async Task<IActionResult> CreateOffer(
-            [FromBody] Offer offer)
+            [FromBody] CreateOfferDto dto)
         {
-            _context.Offers.Add(offer);
+            var userId = GetCurrentUserId();
 
+            if (userId == null)
+            {
+                return Unauthorized(new
+                {
+                    message = "無法取得登入會員資料，請重新登入。"
+                });
+            }
+
+            if (dto.OfferPrice <= 0)
+            {
+                return BadRequest(new
+                {
+                    message = "議價金額必須大於 0。"
+                });
+            }
+
+            // 確認車輛存在且仍在上架中
+            var car = await _context.Cars
+                .AsNoTracking()
+                .FirstOrDefaultAsync(c => c.Id == dto.CarId);
+
+            if (car == null)
+            {
+                return NotFound(new
+                {
+                    message = "找不到這台車。"
+                });
+            }
+
+            if (car.Status != "上架中")
+            {
+                return BadRequest(new
+                {
+                    message = "此車輛目前未上架，無法議價。"
+                });
+            }
+
+            // 同一台車只允許一筆尚未被拒絕的議價
+            var hasActiveOffer = await _context.Offers
+                .AnyAsync(o =>
+                    o.CarId == dto.CarId &&
+                    o.Status != "Rejected");
+
+            if (hasActiveOffer)
+            {
+                return Conflict(new
+                {
+                    message = "此車輛已有尚未拒絕的議價，暫時無法再次議價。"
+                });
+            }
+
+            var offer = new Offer
+            {
+                CarId = dto.CarId,
+                UserId = userId.Value,
+                OfferPrice = dto.OfferPrice,
+                Status = "Pending",
+                CreatedAt = DateTime.Now,
+                UpdatedAt = null
+            };
+
+            _context.Offers.Add(offer);
             await _context.SaveChangesAsync();
+
+            var result = new OfferDto
+            {
+                Id = offer.Id,
+                CarId = offer.CarId,
+                UserId = offer.UserId,
+                OfferPrice = offer.OfferPrice,
+                Status = offer.Status,
+                CreatedAt = offer.CreatedAt,
+                UpdatedAt = offer.UpdatedAt
+            };
 
             return CreatedAtAction(
-                nameof(GetOffers),
-                new { id = offer.Id },
-                offer);
+                nameof(GetMyOffers),
+                null,
+                new
+                {
+                    message = "議價已送出，請等待管理員處理。",
+                    data = result
+                });
         }
 
-        // PUT: api/offers/1
-        [HttpPut("{id}")]
-        public async Task<IActionResult> UpdateOffer(
-            int id,
-            [FromBody] Offer updatedOffer)
+        // GET: api/offers/my
+        // 只查詢目前登入會員自己的議價紀錄
+        [HttpGet("my")]
+        public async Task<IActionResult> GetMyOffers()
         {
-            var offer = await _context.Offers.FindAsync(id);
+            var userId = GetCurrentUserId();
 
-            if (offer == null)
+            if (userId == null)
             {
-                return NotFound(new { message = "找不到這筆報價紀錄" });
+                return Unauthorized(new
+                {
+                    message = "無法取得登入會員資料，請重新登入。"
+                });
             }
 
-            offer.CarId = updatedOffer.CarId;
-            offer.UserId = updatedOffer.UserId;
-            offer.OfferPrice = updatedOffer.OfferPrice;
-            offer.Status = updatedOffer.Status;
-            offer.UpdatedAt = DateTime.Now;
+            var offers = await _context.Offers
+                .AsNoTracking()
+                .Where(o => o.UserId == userId.Value)
+                .OrderByDescending(o => o.CreatedAt)
+                .Select(o => new OfferDto
+                {
+                    Id = o.Id,
+                    CarId = o.CarId,
+                    UserId = o.UserId,
+                    OfferPrice = o.OfferPrice,
+                    Status = o.Status,
+                    CreatedAt = o.CreatedAt,
+                    UpdatedAt = o.UpdatedAt
+                })
+                .ToListAsync();
 
-            await _context.SaveChangesAsync();
-
-            return Ok(offer);
-        }
-
-        // DELETE: api/offers/1
-        [HttpDelete("{id}")]
-        public async Task<IActionResult> DeleteOffer(int id)
-        {
-            var offer = await _context.Offers.FindAsync(id);
-
-            if (offer == null)
+            return Ok(new
             {
-                return NotFound(new { message = "找不到這筆報價紀錄" });
-            }
-
-            _context.Offers.Remove(offer);
-
-            await _context.SaveChangesAsync();
-
-            return Ok(new { message = "報價紀錄刪除成功" });
+                message = "查詢議價紀錄成功。",
+                data = offers
+            });
         }
-
-
-
     }
 }
