@@ -37,6 +37,12 @@ namespace prjBackend.Controllers
             return null;
         }
 
+        //private int? GetCurrentUserId()
+        //{
+        //    // 僅供本機開發測試使用
+        //    return 1;
+        //}
+
         // POST: api/tradeinrequests
         // 會員提交賣車申請
         [HttpPost]

@@ -15,6 +15,9 @@ namespace prjBackend.Controllers
     [Route("api/[controller]")]
     [ApiController]
     [Authorize]
+
+    // 測試期間暫時停用 JWT 驗證
+    //[AllowAnonymous]
     public class OffersController : ControllerBase
     {
         private readonly AppDbContext _context;
@@ -39,6 +42,12 @@ namespace prjBackend.Controllers
 
             return null;
         }
+
+        // 測試用：固定使用 UserId = 1
+        //private int? GetCurrentUserId()
+        //{
+        //    return 1;
+        //}
 
         // POST: api/offers
         // 會員提出議價
