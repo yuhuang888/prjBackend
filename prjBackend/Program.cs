@@ -3,17 +3,14 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.IdentityModel.Tokens;
 using prjBackend.Controllers;
-using prjBackend.Data;
 using prjBackend.Data;
 using prjBackend.Data.Entities;
 using prjBackend.Infrastructure.ErrorHandling;
 using prjBackend.Infrastructure.Storage;
 using prjBackend.Options;
-using prjBackend.Services;
 using prjBackend.Services;
 using System.Text;
 using System.Threading.RateLimiting;
@@ -87,9 +84,11 @@ builder.Services.AddExceptionHandler<AppExceptionHandler>();       // 自訂例�
 builder.Services.AddSingleton<IFileStorage, LocalFileStorage>();   // 圖片存到 wwwroot/uploads
 builder.Services.AddScoped<PostService>();
 // ===== 論壇 =====
+// ===== RAG =====
+builder.Services.AddScoped<prjBackend.Rag.BranchChunker>();
+// ===== RAG =====
 
 var app = builder.Build();
-
 app.UseExceptionHandler();     // 搭配 AppExceptionHandler
 app.UseStatusCodePages();      // 沒有內容的錯誤也回傳 Problem Details
 app.UseStaticFiles();          // 讓 /uploads/... 的圖片可以被讀取
