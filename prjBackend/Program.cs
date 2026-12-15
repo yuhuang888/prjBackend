@@ -85,7 +85,17 @@ builder.Services.AddSingleton<IFileStorage, LocalFileStorage>();   // 圖片存�
 builder.Services.AddScoped<PostService>();
 // ===== 論壇 =====
 // ===== RAG =====
+builder.Services.AddSingleton<prjBackend.Rag.FaqChunker>();
 builder.Services.AddScoped<prjBackend.Rag.BranchChunker>();
+builder.Services.AddScoped<prjBackend.Rag.ForumChunker>();
+builder.Services.AddSingleton<Microsoft.Extensions.AI.IEmbeddingGenerator<string, Microsoft.Extensions.AI.Embedding<float>>>(sp =>
+{
+    var config = sp.GetRequiredService<IConfiguration>();
+    string endpoint = config["Ollama:Endpoint"] ?? "http://localhost:11434";
+    string model = config["Ollama:EmbeddingModel"] ?? "bge-m3";
+    return new OllamaSharp.OllamaApiClient(new Uri(endpoint), model);
+});
+builder.Services.AddSingleton<prjBackend.Rag.RagEmbedder>();
 // ===== RAG =====
 
 var app = builder.Build();
