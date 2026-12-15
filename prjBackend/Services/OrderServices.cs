@@ -1,42 +1,45 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using prjBackend.Data;
-using prjBackend.Data.Entities;
+using prjBackend.DTOs;
 
 namespace prjBackend.Services
 {
     public class OrderServices
     {
         private readonly AppDbContext _context;
-        private readonly UserJwtServices _userJwtServices;
-        public OrderServices(AppDbContext context, UserJwtServices userJwtServices)
+
+        public OrderServices(AppDbContext context)
         {
             _context = context;
-            _userJwtServices = userJwtServices;
         }
 
-        // 從 JWT 的 Uid Claim 取得目前登入會員 ID 全部的訂單資料
-        public async Task<List<Order?>> GetOrderAsync()
+        private IQueryable<OrderDto> MemberOrders(int userId)
         {
-            var uid = _userJwtServices.JGetId();
-            if (uid == null)
-                return null;
-
-            var orders = await _context.Orders.Where(o => o.UserId == uid.Value)
-                .ToListAsync();
-            
-            return orders;
+            return _context.Orders.AsNoTracking()
+                .Where(o => o.UserId == userId)
+                .Select(o => new OrderDto
+                {
+                    Id = o.Id,
+                    OrderNo = o.OrderNo,
+                    CarId = o.CarId,
+                    Brand = o.Car.Brand,
+                    Model = o.Car.Model,
+                    ProductionYear = o.Car.ProductionYear,
+                    ImageUrl = o.Car.CarImages.OrderByDescending(i => i.IsPrimary)
+                        .ThenBy(i => i.Id).Select(i => i.ImageUrl).FirstOrDefault(),
+                    DepositAmount = o.DepositAmount,
+                    PaymentStatus = o.PaymentStatus,
+                    PaymentMethod = o.PaymentMethod,
+                    CreatedAt = o.CreatedAt,
+                    PaidAt = o.PaidAt
+                });
         }
 
-        // 從 JWT 的 Uid Claim 取得目前登入會員 ID 單筆的訂單資料
-        public async Task<Order?> GetOrderAsync(int orderId)
-        {
-            var uid = _userJwtServices.JGetId();
-            if (uid == null)
-                return null;
+        public Task<List<OrderDto>> GetMyOrdersAsync(int userId) =>
+            MemberOrders(userId).OrderByDescending(o => o.CreatedAt)
+                .ThenByDescending(o => o.Id).ToListAsync();
 
-            var order = await _context.Orders.FirstOrDefaultAsync(o => o.Id == orderId && o.UserId == uid.Value);
-
-            return order;
-        }
+        public Task<OrderDto?> GetOrderAsync(int userId, int orderId) =>
+            MemberOrders(userId).FirstOrDefaultAsync(o => o.Id == orderId);
     }
 }

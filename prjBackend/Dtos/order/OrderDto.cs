@@ -17,6 +17,8 @@ namespace prjBackend.DTOs
 
         public int ProductionYear { get; set; }
 
+        public string? ImageUrl { get; set; }
+
         public decimal DepositAmount { get; set; }
 
         public string PaymentStatus { get; set; } = string.Empty;

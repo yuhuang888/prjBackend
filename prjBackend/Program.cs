@@ -25,6 +25,10 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
 builder.Services.AddScoped<JwtServices>();
 builder.Services.AddScoped<UserJwtServices>();
 builder.Services.AddScoped<UserFvServices>();
+builder.Services.AddScoped<OrderServices>();
+builder.Services.AddScoped<DepositService>();
+builder.Services.AddHttpClient<EcpayGateway>(client => client.Timeout = TimeSpan.FromSeconds(10));
+builder.Services.AddHostedService<DepositExpiry>();
 
 // ===== JWT =====
 builder.Services.AddHttpContextAccessor();
