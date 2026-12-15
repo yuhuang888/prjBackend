@@ -3,17 +3,13 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.IdentityModel.Tokens;
-using prjBackend.Controllers;
-using prjBackend.Data;
 using prjBackend.Data;
 using prjBackend.Data.Entities;
 using prjBackend.Infrastructure.ErrorHandling;
 using prjBackend.Infrastructure.Storage;
 using prjBackend.Options;
-using prjBackend.Services;
 using prjBackend.Services;
 using System.Text;
 using System.Threading.RateLimiting;
@@ -51,7 +47,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 // smtp 設定
 builder.Services.Configure<SmtpOptions>(builder.Configuration.GetSection("Smtp"));
 builder.Services.AddTransient<SmtpServices>();
-builder.Services.AddScoped<EmailController>();
+builder.Services.AddScoped<PasswordResetEmail>();
+builder.Services.AddSingleton<PasswordResetTokens>();
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(connectionString));

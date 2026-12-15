@@ -105,10 +105,7 @@ namespace prjBackend.Controllers
 
             if (!validStatuses.Contains(dto.PaymentStatus))
             {
-                return BadRequest(new
-                {
-                    message = "付款狀態只能是「未付款」或「已付款」。"
-                });
+                return BadRequest("付款狀態只能是「未付款」或「已付款」。");
             }
 
             var order = await _context.Orders
@@ -116,14 +113,11 @@ namespace prjBackend.Controllers
 
             if (order == null)
             {
-                return NotFound(new
-                {
-                    message = "找不到此訂單。"
-                });
+                return NotFound("找不到此訂單。");
             }
 
             if (order.PaymentMethod == DepositService.Method)
-                return Conflict(new { message = "綠界訂單請透過金流查詢確認付款。" });
+                return Conflict("綠界訂單請透過金流查詢確認付款。");
 
             order.PaymentStatus = dto.PaymentStatus;
 

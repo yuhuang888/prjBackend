@@ -25,6 +25,7 @@ namespace prjBackend.Controllers
 
         // 登入
         // api/Users/login
+        [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("member-auth")]
         [HttpPost("login")]
         public IActionResult Login(LoginDto param)
         {
@@ -60,9 +61,11 @@ namespace prjBackend.Controllers
         }
 
         // 新增會員（註冊）：POST /api/Users
+        [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("member-auth")]
         [HttpPost]
         public async Task<IActionResult> Create(UserDto param)
         {
+            if (!MemberPasswords.IsValid(param.Password)) return BadRequest(MemberPasswords.Error);
             var user = await _userJwtServices.Create(param);
 
             return Ok("會員註冊成功");

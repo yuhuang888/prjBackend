@@ -20,10 +20,10 @@ namespace prjBackend.Services
             if(!string.IsNullOrEmpty(_options.Username))
                 await client.AuthenticateAsync(
                     _options.Username,
-                    _options.Password,
+                    _options.Password ?? throw new InvalidOperationException("缺少 SMTP 密碼"),
                     cancellationToken
                 );
-            await client.SendAsync(message);
+            await client.SendAsync(message, cancellationToken);
             await client.DisconnectAsync(true);
         }
     }

@@ -8,6 +8,9 @@ namespace prjBackend.Dtos.UserDto
         [EmailAddress]
         public string Email { get; set; } = "";
 
+        [Required, MaxLength(2048)]
+        public string Token { get; set; } = "";
+
         [Required]
         public string NewPassword { get; set; } = "";
 

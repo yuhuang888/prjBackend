@@ -106,8 +106,8 @@ namespace prjBackend.Services
                 AuthProvider = "Google",
                 ProviderId = payload.Subject,
                 RoleId = 2,
-                Password = Convert.ToHexString(
-                    System.Security.Cryptography.RandomNumberGenerator.GetBytes(32))
+                Password = MemberPasswords.Hash(Convert.ToHexString(
+                    System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)))
             };
         }
 
@@ -125,7 +125,7 @@ namespace prjBackend.Services
         // 登入
         public object? Login(LoginDto param)
         {
-            var user = _db.Users.FirstOrDefault(x => x.Email == param.Email && x.Password == param.Password);
+            var user = MemberPasswords.Authenticate(_db, param);
             if (user == null) return null;
             
             return CreateLoginResult(user);
@@ -137,7 +137,7 @@ namespace prjBackend.Services
             var user = new User
             {
                 Email = param.Email,
-                Password = param.Password,
+                Password = MemberPasswords.Hash(param.Password),
                 Name = param.Name,
                 Phone = param.Phone,
                 IdentityNumber = param.IdentityNumber,
