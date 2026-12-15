@@ -37,7 +37,7 @@ namespace prjBackend.Rag
             return embeddings[0].Vector.ToArray();
         }
 
-        //餘弦相似度
+        //餘弦相似度測試用連資料庫後會以資料庫裡的計算為主
         public static float CosineSimilarity(float[] a, float[] b)
             => System.Numerics.Tensors.TensorPrimitives.CosineSimilarity(a, b);
     }

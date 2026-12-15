@@ -96,8 +96,11 @@ builder.Services.AddSingleton<Microsoft.Extensions.AI.IEmbeddingGenerator<string
     return new OllamaSharp.OllamaApiClient(new Uri(endpoint), model);
 });
 builder.Services.AddSingleton<prjBackend.Rag.RagEmbedder>();
+builder.Services.AddDbContext<prjBackend.Rag.RagDbContext>(options =>
+    options.UseSqlServer(connectionString));
+builder.Services.AddScoped<prjBackend.Rag.RagIndexer>();
+builder.Services.AddScoped<prjBackend.Rag.RagSearcher>();
 // ===== RAG =====
-
 var app = builder.Build();
 app.UseExceptionHandler();     // 搭配 AppExceptionHandler
 app.UseStatusCodePages();      // 沒有內容的錯誤也回傳 Problem Details
