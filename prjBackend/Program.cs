@@ -14,7 +14,8 @@ using prjBackend.Options;
 using prjBackend.Services;
 using System.Text;
 using System.Threading.RateLimiting;
-
+using Google.GenAI;
+using Microsoft.Extensions.AI;
 var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 
@@ -100,6 +101,31 @@ builder.Services.AddDbContext<prjBackend.Rag.RagDbContext>(options =>
     options.UseSqlServer(connectionString));
 builder.Services.AddScoped<prjBackend.Rag.RagIndexer>();
 builder.Services.AddScoped<prjBackend.Rag.RagSearcher>();
+builder.Services.AddScoped<prjBackend.Rag.CarSearcher>();
+builder.Services.AddScoped<prjBackend.Rag.CarSearchTool>();
+builder.Services.AddKeyedSingleton<IChatClient>("gemini", (sp, key) =>
+{
+    var config = sp.GetRequiredService<IConfiguration>();
+    string apiKey = config["Gemini:ApiKey"] ?? throw new InvalidOperationException("缺少 Gemini:ApiKey，請放進 User Secrets");
+    string model = config["Gemini:Model"] ?? "gemini-3.8-flash";
+    return new Google.GenAI.Client(apiKey: apiKey)
+    .AsIChatClient(model)
+    .AsBuilder()
+    .UseFunctionInvocation(configure: c => c.MaximumIterationsPerRequest = 3)
+    .Build();
+});
+builder.Services.AddScoped<prjBackend.Rag.RagAnswerer>();
+builder.Services.Configure<RateLimiterOptions>(options =>
+{
+    options.AddPolicy("assistant", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10,
+                Window = TimeSpan.FromMinutes(1)
+            }));
+});
 // ===== RAG =====
 var app = builder.Build();
 app.UseExceptionHandler();     // 搭配 AppExceptionHandler
