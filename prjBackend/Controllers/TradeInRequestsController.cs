@@ -232,5 +232,146 @@ namespace prjBackend.Controllers
 
             return Ok(response);
         }
+        // PUT: api/tradeinrequests/{id}
+        [HttpPut("{id:int}")]
+        public async Task<ActionResult<TradeInRequestResponseDto>>
+            Update(int id, [FromBody] CreateTradeInRequestDto dto)
+        {
+            var userId = GetCurrentUserId();
+
+            if (userId == null)
+            {
+                return Unauthorized(new
+                {
+                    message = "無法取得目前登入會員的身分。"
+                });
+            }
+
+            var request = await _context.TradeInRequests
+                .Include(r => r.TradeImages)
+                .FirstOrDefaultAsync(r =>
+                    r.Id == id && r.UserId == userId.Value);
+
+            if (request == null)
+            {
+                return NotFound(new
+                {
+                    message = "找不到這筆賣車申請。"
+                });
+            }
+
+            if (request.Status != "待審核")
+            {
+                return BadRequest(new
+                {
+                    message = "只有待審核的申請可以修改。"
+                });
+            }
+
+            var imageUrls = dto.ImageUrls ?? new List<string>();
+
+            if (imageUrls.Count > 10)
+            {
+                return BadRequest(new
+                {
+                    message = "車輛照片最多只能提供 10 張。"
+                });
+            }
+
+            if (imageUrls.Any(url =>
+                string.IsNullOrWhiteSpace(url) ||
+                url.Trim().Length > 255))
+            {
+                return BadRequest(new
+                {
+                    message = "圖片路徑不可為空，且不可超過 255 個字元。"
+                });
+            }
+
+            // 更新車輛資料
+            request.Brand = dto.Brand.Trim();
+            request.Model = dto.Model.Trim();
+            request.ProductionYear = dto.ProductionYear;
+            request.Mileage = dto.Mileage;
+            request.ExpectedPrice = dto.ExpectedPrice;
+
+            // 更新圖片：先移除舊紀錄，再加入新圖片
+            _context.TradeImages.RemoveRange(request.TradeImages);
+
+            request.TradeImages.Clear();
+
+            foreach (var url in imageUrls)
+            {
+                request.TradeImages.Add(new TradeImage
+                {
+                    ImageUrl = url.Trim(),
+                    CreatedAt = DateTime.Now
+                });
+            }
+
+            await _context.SaveChangesAsync();
+
+            var response = new TradeInRequestResponseDto
+            {
+                Id = request.Id,
+                UserId = request.UserId,
+                Brand = request.Brand,
+                Model = request.Model,
+                ProductionYear = request.ProductionYear,
+                Mileage = request.Mileage,
+                ExpectedPrice = request.ExpectedPrice,
+                Status = request.Status,
+                CreatedAt = request.CreatedAt,
+                ImageUrls = request.TradeImages
+                    .Select(image => image.ImageUrl)
+                    .ToList()
+            };
+
+            return Ok(response);
+        }
+        // DELETE: api/tradeinrequests/{id}
+        [HttpDelete("{id:int}")]
+        public async Task<IActionResult> Delete(int id)
+        {
+            var userId = GetCurrentUserId();
+
+            if (userId == null)
+            {
+                return Unauthorized(new
+                {
+                    message = "無法取得目前登入會員的身分。"
+                });
+            }
+
+            var request = await _context.TradeInRequests
+                .Include(r => r.TradeImages)
+                .FirstOrDefaultAsync(r =>
+                    r.Id == id && r.UserId == userId.Value);
+
+            if (request == null)
+            {
+                return NotFound(new
+                {
+                    message = "找不到這筆賣車申請。"
+                });
+            }
+
+            if (request.Status != "待審核")
+            {
+                return BadRequest(new
+                {
+                    message = "只有待審核的申請可以取消。"
+                });
+            }
+
+            _context.TradeInRequests.Remove(request);
+
+            await _context.SaveChangesAsync();
+
+            return Ok(new
+            {
+                message = "賣車申請已成功取消。"
+            });
+        }
     }
 }

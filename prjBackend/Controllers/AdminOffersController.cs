@@ -35,7 +35,7 @@ namespace prjBackend.Controllers
             {
                 var validStatuses = new[]
                 {
-                    "Pending", "Accepted", "Rejected"
+                    "Pending", "Accepted", "Rejected","Cancelled"
                 };
 
                 if (!validStatuses.Contains(status))
