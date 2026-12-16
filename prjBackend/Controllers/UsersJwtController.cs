@@ -24,11 +24,18 @@ namespace prjBackend.Controllers
         }
 
         // 登入
-        // api/Users/login
+        // api/UsersJwt/login
         [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("member-auth")]
         [HttpPost("login")]
-        public IActionResult Login(LoginDto param)
+        public async Task<IActionResult> Login(JwtLoginDto param,
+            [FromServices] RecaptchaService captcha, CancellationToken ct)
         {
+            var verification = await captcha.VerifyAsync(param.CaptchaToken, ct);
+            if (verification == CaptchaResult.Unavailable)
+                return StatusCode(503, new { message = "人機驗證服務暫時無法使用，請稍後再試。" });
+            if (verification != CaptchaResult.Passed)
+                return BadRequest(new { message = "請重新完成「我不是機器人」驗證。" });
+
             var result = _userJwtServices.Login(param);
 
             if (result == null)
@@ -57,7 +64,7 @@ namespace prjBackend.Controllers
             if (member == null)
                 return Conflict("這個 Email 已經註冊過好車行，請先登入原帳號再綁定 Google。");
 
-            return Ok(_userJwtServices.CreateLoginResult(member));
+            return Ok(_userJwtServices.CreateLoginResult(member, "Google"));
         }
 
         // 新增會員（註冊）：POST /api/Users
@@ -84,7 +91,26 @@ namespace prjBackend.Controllers
                 return NotFound(new { message = "找不到會員" });
             }
 
-            return Ok(user);
+            var identity = user.IdentityNumber?.Trim();
+            var method = User.FindFirstValue("login_method");
+            return Ok(new
+            {
+                user.Id, user.Name, user.Email, user.Phone, user.Address, user.CreatedAt,
+                loginMethod = method,
+                needsProfile = method == "Google" && UserJwtServices.NeedsProfile(user),
+                identityNumber = string.IsNullOrEmpty(identity) ? null
+                    : identity.Length <= 3 ? "＊＊＊" : "＊＊＊＊＊＊＊" + identity[^3..]
+            });
+        }
+
+        [Authorize]
+        [HttpPut("complete-profile")]
+        public async Task<IActionResult> CompleteProfile(CompleteProfileDto input, CancellationToken ct)
+        {
+            if (User.FindFirstValue("login_method") != "Google") return Forbid();
+            if (!await _userJwtServices.CompleteGoogleProfile(input, ct))
+                return Conflict(new { message = "請確認已填妥身分證字號，或重新整理以取得最新會員資料。" });
+            return NoContent();
         }
 
 

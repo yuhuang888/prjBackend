@@ -49,6 +49,7 @@ namespace prjBackend.Controllers
             return Ok(order);
         }
 
+        // 綠界支付
         public record CreateDeposit(int CarId, decimal ExpectedAmount);
 
         [Authorize]

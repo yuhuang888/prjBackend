@@ -20,6 +20,7 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
 // services注入
 builder.Services.AddScoped<JwtServices>();
 builder.Services.AddScoped<UserJwtServices>();
+builder.Services.AddHttpClient<RecaptchaService>(client => client.Timeout = TimeSpan.FromSeconds(8));
 builder.Services.AddScoped<UserFvServices>();
 builder.Services.AddScoped<OrderServices>();
 builder.Services.AddScoped<DepositService>();
