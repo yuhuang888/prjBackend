@@ -75,7 +75,7 @@ namespace prjBackend.Controllers
             if (!MemberPasswords.IsValid(param.Password)) return BadRequest(MemberPasswords.Error);
             var user = await _userJwtServices.Create(param);
 
-            return Ok("會員註冊成功");
+            return Ok(_userJwtServices.CreateLoginResult(user, "Password"));
         }
 
 
