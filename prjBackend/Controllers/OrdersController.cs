@@ -50,14 +50,24 @@ namespace prjBackend.Controllers
         }
 
         // 綠界支付
-        public record CreateDeposit(int CarId, decimal ExpectedAmount);
+        public record CreateDeposit(int CarId, decimal ExpectedAmount, bool RequireSandbox = false);
 
         [Authorize]
         [HttpPost]
         public async Task<IActionResult> Create(CreateDeposit dto, [FromServices] DepositService service)
         {
             if (_userJwtServices.JGetId() is not int uid) return Unauthorized();
-            return Ok(await service.CreateAsync(uid, dto.CarId, dto.ExpectedAmount));
+            return Ok(await service.CreateAsync(uid, dto.CarId, dto.ExpectedAmount, dto.RequireSandbox));
+        }
+
+        [Authorize]
+        [HttpPost("{id:int}/checkout")]
+        [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("member-auth")]
+        public async Task<IActionResult> Checkout(int id, [FromServices] DepositService service, CancellationToken ct)
+        {
+            if (_userJwtServices.JGetId() is not int uid) return Unauthorized();
+            var result = await service.ResumeAsync(id, uid, ct);
+            return result == null ? NotFound(new { message = "找不到此訂單。" }) : Ok(result);
         }
 
         [Authorize]
@@ -96,7 +106,7 @@ namespace prjBackend.Controllers
         // PUT: api/orders/1/payment-status
         // 管理員手動更新訂金付款狀態
         [Authorize(Roles = "admin,Admin")]
-        //[AllowAnonymous]   //測試用
+
         [HttpPut("{id:int}/payment-status")]
         public async Task<IActionResult> UpdatePaymentStatus(
             int id,

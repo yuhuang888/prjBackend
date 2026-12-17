@@ -50,13 +50,13 @@ public sealed class EcpayGateway(HttpClient client, IConfiguration config, IWebH
         data.TryGetValue("CheckMacValue", out var mac) &&
         CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(mac), Encoding.ASCII.GetBytes(Sign(data)));
 
-    public object Checkout(Order order)
+    public object Checkout(Order order, string? attempt = null)
     {
         var fields = new Dictionary<string, string>
         {
             ["MerchantID"] = Merchant,
-            ["MerchantTradeNo"] = order.OrderNo,
-            ["MerchantTradeDate"] = order.CreatedAt.ToString("yyyy/MM/dd HH:mm:ss", CultureInfo.InvariantCulture),
+            ["MerchantTradeNo"] = attempt ?? order.OrderNo,
+            ["MerchantTradeDate"] = (attempt == null ? order.CreatedAt : DateTime.UtcNow.AddHours(8)).ToString("yyyy/MM/dd HH:mm:ss", CultureInfo.InvariantCulture),
             ["PaymentType"] = "aio",
             ["TotalAmount"] = order.DepositAmount.ToString("0", CultureInfo.InvariantCulture),
             ["TradeDesc"] = "CarDeposit",
