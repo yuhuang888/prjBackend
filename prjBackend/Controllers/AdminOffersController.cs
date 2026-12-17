@@ -9,6 +9,9 @@ namespace prjBackend.Controllers
     [Route("api/admin/offers")]
     [ApiController]
     [Authorize(Roles = "admin")]
+
+    // 測試期間暫時停用 JWT 與 admin 角色驗證
+    //[AllowAnonymous]
     public class AdminOffersController : ControllerBase
     {
         private readonly AppDbContext _context;
@@ -32,7 +35,7 @@ namespace prjBackend.Controllers
             {
                 var validStatuses = new[]
                 {
-                    "Pending", "Accepted", "Rejected"
+                    "Pending", "Accepted", "Rejected","Cancelled"
                 };
 
                 if (!validStatuses.Contains(status))

@@ -15,6 +15,9 @@ namespace prjBackend.Controllers
     [Route("api/[controller]")]
     [ApiController]
     [Authorize]
+
+    // 測試期間暫時停用 JWT 驗證
+    //[AllowAnonymous]
     public class OffersController : ControllerBase
     {
         private readonly AppDbContext _context;
@@ -39,6 +42,12 @@ namespace prjBackend.Controllers
 
             return null;
         }
+
+        // 測試用：固定使用 UserId = 1
+        //private int? GetCurrentUserId()
+        //{
+        //    return 1;
+        //}
 
         // POST: api/offers
         // 會員提出議價
@@ -85,19 +94,22 @@ namespace prjBackend.Controllers
                 });
             }
 
-            // 同一台車只允許一筆尚未被拒絕的議價
+
+            // 同一位會員對同一台車，只能有一筆待處理議價
             var hasActiveOffer = await _context.Offers
                 .AnyAsync(o =>
                     o.CarId == dto.CarId &&
-                    o.Status != "Rejected");
+                    o.UserId == userId.Value &&
+                    o.Status == "Pending");
 
             if (hasActiveOffer)
             {
                 return Conflict(new
                 {
-                    message = "此車輛已有尚未拒絕的議價，暫時無法再次議價。"
+                    message = "你對這台車已有一筆待處理的議價，請等待管理員回覆或先取消議價。"
                 });
             }
+
 
             var offer = new Offer
             {
@@ -170,5 +182,65 @@ namespace prjBackend.Controllers
                 data = offers
             });
         }
+
+        // POST: api/offers/1/cancel
+        // 會員取消自己的待處理議價
+        [HttpPost("{id:int}/cancel")]
+        public async Task<IActionResult> CancelOffer(int id)
+        {
+            var userId = GetCurrentUserId();
+
+            if (userId == null)
+            {
+                return Unauthorized(new
+                {
+                    message = "無法取得登入會員資料，請重新登入。"
+                });
+            }
+
+            // 只能找到目前登入會員自己的議價
+            var offer = await _context.Offers
+                .FirstOrDefaultAsync(o =>
+                    o.Id == id &&
+                    o.UserId == userId.Value);
+
+            if (offer == null)
+            {
+                return NotFound(new
+                {
+                    message = "找不到這筆議價紀錄，或你沒有權限操作。"
+                });
+            }
+
+            // 只有待處理的議價可以取消
+            if (offer.Status != "Pending")
+            {
+                return Conflict(new
+                {
+                    message = "只有待處理的議價可以取消。"
+                });
+            }
+
+            offer.Status = "Cancelled";
+            offer.UpdatedAt = DateTime.Now;
+
+            await _context.SaveChangesAsync();
+
+            return Ok(new
+            {
+                message = "已成功取消議價。",
+                data = new OfferDto
+                {
+                    Id = offer.Id,
+                    CarId = offer.CarId,
+                    UserId = offer.UserId,
+                    OfferPrice = offer.OfferPrice,
+                    Status = offer.Status,
+                    CreatedAt = offer.CreatedAt,
+                    UpdatedAt = offer.UpdatedAt
+                }
+            });
+        }
+
     }
 }

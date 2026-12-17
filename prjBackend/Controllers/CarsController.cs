@@ -70,7 +70,7 @@ namespace prjBackend.Controllers
             if (page < 1)
                 page = 1;
 
-            const int pageSize = 6;
+            const int pageSize = 9;
 
             // 只查詢上架中的汽車
             var query = _context.Cars
@@ -379,7 +379,7 @@ namespace prjBackend.Controllers
                     message = "找不到這台汽車，或該汽車目前未上架"
                 });
             }
-
+    
             return Ok(car);
         }
 
