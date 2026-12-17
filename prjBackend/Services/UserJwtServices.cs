@@ -34,6 +34,7 @@ namespace prjBackend.Services
             return id;
         }
 
+        //google登入驗證
         public async Task<GoogleJsonWebSignature.Payload?> VerifyGoogleCredentialAsync(string credential)
         {
             var clientId = _config["Google:ClientId"];
@@ -105,18 +106,23 @@ namespace prjBackend.Services
                 AuthProvider = "Google",
                 ProviderId = payload.Subject,
                 RoleId = 2,
-                Password = Convert.ToHexString(
-                    System.Security.Cryptography.RandomNumberGenerator.GetBytes(32))
+                Password = MemberPasswords.Hash(Convert.ToHexString(
+                    System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)))
             };
         }
 
-        public object CreateLoginResult(User user)
+        public static bool NeedsProfile(User user) =>
+            string.IsNullOrWhiteSpace(user.Name) || string.IsNullOrWhiteSpace(user.Phone) ||
+            string.IsNullOrWhiteSpace(user.IdentityNumber) || string.IsNullOrWhiteSpace(user.Address);
+
+        public object CreateLoginResult(User user, string loginMethod)
         {
             return new
             {
                 name = user.Name,
                 account = user.Email,
-                accessToken = _jwt.Create(user.Id),
+                needsProfile = loginMethod == "Google" && NeedsProfile(user),
+                accessToken = _jwt.Create(user.Id, loginMethod),
                 tokenType = "Bearer"
             };
         }
@@ -124,10 +130,10 @@ namespace prjBackend.Services
         // 登入
         public object? Login(LoginDto param)
         {
-            var user = _db.Users.FirstOrDefault(x => x.Email == param.Email && x.Password == param.Password);
+            var user = MemberPasswords.Authenticate(_db, param);
             if (user == null) return null;
             
-            return CreateLoginResult(user);
+            return CreateLoginResult(user, "Password");
         }
 
         // 註冊
@@ -136,7 +142,7 @@ namespace prjBackend.Services
             var user = new User
             {
                 Email = param.Email,
-                Password = param.Password,
+                Password = MemberPasswords.Hash(param.Password),
                 Name = param.Name,
                 Phone = param.Phone,
                 IdentityNumber = param.IdentityNumber,
@@ -169,6 +175,30 @@ namespace prjBackend.Services
                 Address = x.Address
             })
             .FirstOrDefaultAsync();
+        }
+
+        // 僅補齊目前 Google 會員的資料，避免兩個分頁重複寫入身分證字號。
+        public async Task<bool> CompleteGoogleProfile(CompleteProfileDto input, CancellationToken ct)
+        {
+            var id = JGetId();
+            if (id == null) return false;
+            var user = await GetUser();
+            if (user == null || !NeedsProfile(user)) return false;
+
+            var identity = string.IsNullOrWhiteSpace(user.IdentityNumber)
+                ? input.IdentityNumber?.Trim().ToUpperInvariant() : user.IdentityNumber;
+            if (string.IsNullOrWhiteSpace(identity)) return false;
+
+            var affected = await _db.Users
+                .Where(x => x.Id == id.Value && x.AuthProvider == "Google"
+                    && x.IdentityNumber == user.IdentityNumber && x.Phone == user.Phone
+                    && x.Name == user.Name && x.Address == user.Address)
+                .ExecuteUpdateAsync(set => set
+                    .SetProperty(x => x.Name, input.Name.Trim())
+                    .SetProperty(x => x.Phone, input.Phone.Trim())
+                    .SetProperty(x => x.IdentityNumber, identity)
+                    .SetProperty(x => x.Address, input.Address.Trim()), ct);
+            return affected == 1;
         }
 
         // 修改使用者資訊

@@ -24,6 +24,7 @@ namespace prjBackend.Controllers
 
         // 登入
         // api/Users/login
+        [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("member-auth")]
         [HttpPost("login")]
         public IActionResult Login(LoginDto param)
         {
@@ -39,9 +40,11 @@ namespace prjBackend.Controllers
 
         
         // 新增會員（註冊）：POST /api/Users
+        [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("member-auth")]
         [HttpPost]
         public async Task<IActionResult> Create(UserDto param)
         {
+            if (!MemberPasswords.IsValid(param.Password)) return BadRequest(MemberPasswords.Error);
             var user = await _userServices.Create(param);
 
             return Ok("會員註冊成功");
@@ -64,9 +67,11 @@ namespace prjBackend.Controllers
 
 
         // 修改會員：PUT /api/Users/1（送出完整四個欄位）
+        [Microsoft.AspNetCore.Authorization.Authorize]
         [HttpPut("{id:int}")]
         public async Task<IActionResult> Edit(int id, UserDto param)
         {
+            if (User.FindFirst("Uid")?.Value != id.ToString()) return Forbid();
             var user = await _userServices.Edit(id, param);
 
             return Ok("會員資料修改成功");

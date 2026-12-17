@@ -15,13 +15,14 @@ namespace prjBackend.Services
             _config = config;
         }
 
-        public string Create(int userId)
+        public string Create(int userId, string loginMethod)
         {
             var jwtid = Guid.NewGuid().ToString("N");
             var claims = new[]
             {
                 new Claim("Uid", userId.ToString()),
                 new Claim("jid", jwtid),
+                new Claim("login_method", loginMethod),
             };
 
             var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_config["Jwt:Key"]!));

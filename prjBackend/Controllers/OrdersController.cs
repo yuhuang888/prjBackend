@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using prjBackend.Data;
 using prjBackend.DTOs;
-using System.Security.Claims;
+using prjBackend.Services;
 
 namespace prjBackend.Controllers
 {
@@ -13,128 +13,84 @@ namespace prjBackend.Controllers
     public class OrdersController : ControllerBase
     {
         private readonly AppDbContext _context;
+        private readonly OrderServices _orderServices;
 
-        public OrdersController(AppDbContext context)
+        private readonly UserJwtServices _userJwtServices;
+
+        public OrdersController(AppDbContext context, OrderServices orderServices, UserJwtServices userJwtServices)
         {
             _context = context;
+            _orderServices = orderServices;
+            _userJwtServices = userJwtServices;
         }
 
-        //從 JWT 的 Uid Claim 取得目前登入會員 ID
-        private int? GetCurrentUserId()
-        {
-            var userIdClaim =
-                User.FindFirstValue(ClaimTypes.NameIdentifier)
-                ?? User.FindFirstValue("Uid")
-                ?? User.FindFirstValue("sub");
-
-            if (int.TryParse(userIdClaim, out int userId))
-            {
-                return userId;
-            }
-
-            return null;
-        }
-
-
-        //測試用
-        //private int? GetCurrentUserId()
-        //{
-        //    return 1;
-        //}
-
-        // GET: api/orders/my
+        // GET: api/orders/my-orders
         // 會員查看自己的所有訂單
         [Authorize]
-        //[AllowAnonymous]   //測試用
-        [HttpGet("my")]
+        [HttpGet("my-orders")]
         public async Task<IActionResult> GetMyOrders()
         {
-            var uid = GetCurrentUserId();
+            if (_userJwtServices.JGetId() is not int uid) return Unauthorized();
+            var orders = await _orderServices.GetMyOrdersAsync(uid);
 
-            if (uid == null)
-            {
-                return Unauthorized(new
-                {
-                    message = "無法取得登入會員的 ID，請確認 JWT 是否包含 Uid Claim。"
-                });
-            }
-
-            var orders = await (
-                from order in _context.Orders.AsNoTracking()
-                join car in _context.Cars.AsNoTracking()
-                    on order.CarId equals car.Id
-                where order.UserId == uid.Value
-                orderby order.CreatedAt descending
-                select new OrderDto
-                {
-                    Id = order.Id,
-                    OrderNo = order.OrderNo,
-                    CarId = order.CarId,
-                    Brand = car.Brand,
-                    Model = car.Model,
-                    ProductionYear = car.ProductionYear,
-                    DepositAmount = order.DepositAmount,
-                    PaymentStatus = order.PaymentStatus,
-                    PaymentMethod = order.PaymentMethod,
-                    CreatedAt = order.CreatedAt,
-                    PaidAt = order.PaidAt
-                }
-            ).ToListAsync();
-
-            return Ok(new
-            {
-                totalCount = orders.Count,
-                data = orders
-            });
+            return Ok(orders);
         }
 
-        // GET: api/orders/my/1
+        // GET: api/orders/1
         // 會員查看自己的單筆訂單
         [Authorize]
-        //[AllowAnonymous]   //測試用
-        [HttpGet("my/{id:int}")]
-        public async Task<IActionResult> GetMyOrder(int id)
+        [HttpGet("{orderId:int}")]
+        public async Task<IActionResult> GetOrder(int orderId)
         {
-            var uid = GetCurrentUserId();
-
-            if (uid == null)
-            {
-                return Unauthorized(new
-                {
-                    message = "無法取得登入會員的 ID，請確認 JWT 是否包含 Uid Claim。"
-                });
-            }
-
-            var order = await (
-                from o in _context.Orders.AsNoTracking()
-                join car in _context.Cars.AsNoTracking()
-                    on o.CarId equals car.Id
-                where o.Id == id && o.UserId == uid.Value
-                select new OrderDto
-                {
-                    Id = o.Id,
-                    OrderNo = o.OrderNo,
-                    CarId = o.CarId,
-                    Brand = car.Brand,
-                    Model = car.Model,
-                    ProductionYear = car.ProductionYear,
-                    DepositAmount = o.DepositAmount,
-                    PaymentStatus = o.PaymentStatus,
-                    PaymentMethod = o.PaymentMethod,
-                    CreatedAt = o.CreatedAt,
-                    PaidAt = o.PaidAt
-                }
-            ).FirstOrDefaultAsync();
-
-            if (order == null)
-            {
-                return NotFound(new
-                {
-                    message = "找不到此訂單。"
-                });
-            }
+            if (_userJwtServices.JGetId() is not int uid) return Unauthorized();
+            var order = await _orderServices.GetOrderAsync(uid, orderId);
+            if (order == null) return NotFound(new { message = "找不到此訂單。" });
 
             return Ok(order);
+        }
+
+        // 綠界支付
+        public record CreateDeposit(int CarId, decimal ExpectedAmount);
+
+        [Authorize]
+        [HttpPost]
+        public async Task<IActionResult> Create(CreateDeposit dto, [FromServices] DepositService service)
+        {
+            if (_userJwtServices.JGetId() is not int uid) return Unauthorized();
+            return Ok(await service.CreateAsync(uid, dto.CarId, dto.ExpectedAmount));
+        }
+
+        [Authorize]
+        [HttpPost("{id:int}/refresh")]
+        [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("member-auth")]
+        public async Task<IActionResult> Refresh(int id, [FromServices] DepositService service, CancellationToken ct)
+        {
+            if (_userJwtServices.JGetId() is not int uid) return Unauthorized();
+            var confirmed = await service.RefreshAsync(id, uid, ct);
+            return Ok(new { confirmed });
+        }
+
+        [AllowAnonymous]
+        [HttpPost("ecpay/notify")]
+        [Consumes("application/x-www-form-urlencoded")]
+        [RequestSizeLimit(32768)]
+        public async Task<IActionResult> Notify([FromServices] DepositService service, CancellationToken ct)
+        {
+            var id = await service.ReceiveAsync(await Request.ReadFormAsync(ct), false, ct);
+            return Content(id.HasValue ? "1|OK" : "0|Unconfirmed", "text/plain");
+        }
+
+        [AllowAnonymous]
+        [HttpPost("ecpay/return")]
+        [Consumes("application/x-www-form-urlencoded")]
+        [RequestSizeLimit(32768)]
+        public async Task<IActionResult> PaymentReturn([FromServices] DepositService service,
+            [FromServices] EcpayGateway gateway, CancellationToken ct)
+        {
+            var id = await service.ReceiveAsync(await Request.ReadFormAsync(ct), true, ct);
+            if (id == null) return BadRequest("無法驗證付款結果，請從會員中心查詢訂單。");
+            Response.Headers.Location = gateway.ResultUrl(id.Value);
+            return StatusCode(StatusCodes.Status303SeeOther);
         }
 
         // PUT: api/orders/1/payment-status
@@ -150,10 +106,7 @@ namespace prjBackend.Controllers
 
             if (!validStatuses.Contains(dto.PaymentStatus))
             {
-                return BadRequest(new
-                {
-                    message = "付款狀態只能是「未付款」或「已付款」。"
-                });
+                return BadRequest("付款狀態只能是「未付款」或「已付款」。");
             }
 
             var order = await _context.Orders
@@ -161,11 +114,11 @@ namespace prjBackend.Controllers
 
             if (order == null)
             {
-                return NotFound(new
-                {
-                    message = "找不到此訂單。"
-                });
+                return NotFound("找不到此訂單。");
             }
+
+            if (order.PaymentMethod == DepositService.Method)
+                return Conflict("綠界訂單請透過金流查詢確認付款。");
 
             order.PaymentStatus = dto.PaymentStatus;
 
