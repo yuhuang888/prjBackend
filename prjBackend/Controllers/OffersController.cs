@@ -94,20 +94,22 @@ namespace prjBackend.Controllers
                 });
             }
 
-            // 同一台車只允許一筆尚未被拒絕的議價
+
+            // 同一位會員對同一台車，只能有一筆待處理議價
             var hasActiveOffer = await _context.Offers
                 .AnyAsync(o =>
                     o.CarId == dto.CarId &&
-                    o.Status != "Rejected" &&
-                    o.Status != "Cancelled");
+                    o.UserId == userId.Value &&
+                    o.Status == "Pending");
 
             if (hasActiveOffer)
             {
                 return Conflict(new
                 {
-                    message = "此車輛已有尚未拒絕的議價，暫時無法再次議價。"
+                    message = "你對這台車已有一筆待處理的議價，請等待管理員回覆或先取消議價。"
                 });
             }
+
 
             var offer = new Offer
             {
